@@ -3,39 +3,50 @@ name: Deploy site to GitHub Pages
 on:
   push:
     branches:
-      - main  # or your default branch
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
-    # Define the environment for deployment
     environment:
-      name: github-pages  # Define the environment (optional)
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      # Step 1: Checkout the main repository
-      - name: Checkout repository with submodules
+      - name: Checkout repository with the data submodule
         uses: actions/checkout@v4
         with:
-          submodules: recursive  # Initialize and fetch submodules
-          fetch-depth: 0  # To fetch the entire history (optional)
-        
-      # Step 2: Setup Pages
-      - name: Setup Pages
-        uses: actions/configure-pages@v4
+          submodules: recursive
 
-      # Step 3: Upload the site artifact to GitHub Pages
-      - name: Upload GitHub Pages artifact
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install and build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the built site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: dist
 
-      # Step 4: Deploy to GitHub Pages
       - name: Deploy to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v4
